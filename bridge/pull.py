@@ -64,7 +64,8 @@ def watch(peer, cfg):
         started = time.time()
         proc = subprocess.Popen(send.ssh_command(cfg), stdin=subprocess.PIPE,
                                 stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
-                                text=True, encoding="utf-8", shell=False)
+                                text=True, encoding="utf-8", shell=False,
+                                creationflags=send.no_window())
         proc.stdin.write(json.dumps({"op": "watch"}))
         proc.stdin.close()
         receive.log(peer, "watch", "connected", "")

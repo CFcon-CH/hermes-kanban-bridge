@@ -96,6 +96,14 @@ class HermesTest(BridgeTestCase):
         self.assertIs(kwargs["shell"], False)
         self.assertEqual(kwargs["input"], "in")
         self.assertEqual(kwargs["timeout"], 120)
+        self.assertEqual(kwargs["creationflags"], r.no_window())
+
+    def test_no_window_hides_console_children_on_windows_only(self):
+        r = self.receive
+        with mock.patch.object(r.os, "name", "nt"):
+            self.assertEqual(r.no_window(), 0x08000000)
+        with mock.patch.object(r.os, "name", "posix"):
+            self.assertEqual(r.no_window(), 0)
 
     def test_run_hermes_failure(self):
         r = self.receive
