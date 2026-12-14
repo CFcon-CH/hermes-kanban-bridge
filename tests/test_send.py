@@ -11,8 +11,10 @@ from support import BridgeTestCase, Recorder, completed
 CARD = "t_abc123"
 ORIGIN = "t_0a1b2c"
 W_ID = "t_def456"
+KEY = os.path.abspath("/keys/bridge")
+KNOWN_HOSTS = os.path.abspath("/keys/known_hosts")
 PUSH_CFG = {"peer": "peer-b", "ssh_target": "user@192.0.2.10",
-            "key": "/keys/bridge", "known_hosts": "/keys/known_hosts"}
+            "key": KEY, "known_hosts": KNOWN_HOSTS}
 
 
 class SendTestCase(BridgeTestCase):
@@ -72,11 +74,46 @@ class TransportTest(SendTestCase):
         s = self.send
         with mock.patch.object(s, "first_existing", return_value="ssh"):
             self.assertEqual(s.ssh_command(PUSH_CFG), [
-                "ssh", "-i", "/keys/bridge", "-o", "IdentitiesOnly=yes",
+                "ssh", "-i", KEY, "-o", "IdentitiesOnly=yes",
                 "-o", "BatchMode=yes", "-o", "StrictHostKeyChecking=yes",
-                "-o", "UserKnownHostsFile=/keys/known_hosts",
+                "-o", f"UserKnownHostsFile={KNOWN_HOSTS}",
                 "-o", "ConnectTimeout=15", "-o", "ServerAliveInterval=15",
-                "-o", "ServerAliveCountMax=3", "-T", "user@192.0.2.10"])
+                "-o", "ServerAliveCountMax=3", "-T", "--", "user@192.0.2.10"])
+
+    def test_load_config_rejects_bad_peer(self):
+        for cfg in ({"peer": "-x"}, {"peer": "Peer B"}, {"peer": "a;b"}, {"peer": 3},
+                    {}, ["peer-b"]):
+            with self.subTest(cfg=cfg):
+                self.write_config(cfg)
+                with self.assertRaisesRegex(self.send.BridgeError, "invalid peer"):
+                    self.send.load_config()
+
+    def test_call_peer_rejects_bad_peer_before_ssh(self):
+        self.write_config(dict(PUSH_CFG, peer="-oProxyCommand=x"))
+        with mock.patch.object(self.send.subprocess, "run") as run:
+            with self.assertRaisesRegex(self.send.BridgeError, "invalid peer"):
+                self.send.call_peer({"op": "poll"})
+        run.assert_not_called()
+
+    def test_ssh_command_accepts_bracketed_ipv6_host(self):
+        s = self.send
+        cfg = dict(PUSH_CFG, ssh_target="bridge@[2001:db8::10]")
+        with mock.patch.object(s, "first_existing", return_value="ssh"):
+            self.assertEqual(s.ssh_command(cfg)[-2:], ["--", "bridge@[2001:db8::10]"])
+
+    def test_ssh_command_rejects_option_like_target(self):
+        for target in ("-oProxyCommand=x", "user@-oProxyCommand=x", "-user@host",
+                       "user@host x", "host", None, 7):
+            with self.subTest(target=target):
+                with self.assertRaisesRegex(self.send.BridgeError, "invalid ssh_target"):
+                    self.send.ssh_command(dict(PUSH_CFG, ssh_target=target))
+
+    def test_ssh_command_rejects_bad_paths(self):
+        for field in ("key", "known_hosts"):
+            for value in ("relative/key", "-oProxyCommand=x", KEY + "\nx", None):
+                with self.subTest(field=field, value=value):
+                    with self.assertRaisesRegex(self.send.BridgeError, f"invalid {field}"):
+                        self.send.ssh_command(dict(PUSH_CFG, **{field: value}))
 
     def test_call_peer_outbox_mode_queues(self):
         self.write_config({"peer": "peer-a", "mode": "outbox"})

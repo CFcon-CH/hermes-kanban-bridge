@@ -1,6 +1,7 @@
 import contextlib
 import io
 import json
+import os
 import sys
 import types
 from unittest import mock
@@ -9,7 +10,8 @@ from support import BridgeTestCase
 
 PEER = "peer-a"
 CFG = {"peer": PEER, "ssh_target": "user@192.0.2.20",
-       "key": "/keys/bridge", "known_hosts": "/keys/known_hosts"}
+       "key": os.path.abspath("/keys/bridge"),
+       "known_hosts": os.path.abspath("/keys/known_hosts")}
 
 
 class StopWatch(Exception):
