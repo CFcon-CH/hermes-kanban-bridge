@@ -100,6 +100,7 @@ class WatchTest(BridgeTestCase):
 
         self.assertEqual(sleeps, [1, 2])
         self.assertEqual(popen.call_args.kwargs["shell"], False)
+        self.assertEqual(popen.call_args.kwargs["creationflags"], self.pull.send.no_window())
         first.stdin.write.assert_called_once_with('{"op": "watch"}')
         first.stdin.close.assert_called_once_with()
         self.assertEqual(handle.call_count, 3)

@@ -70,10 +70,19 @@ def hermes_bin():
     raise BridgeError("hermes executable not found")
 
 
+def no_window():
+    """Creation flags that keep a console child (ssh, hermes) from opening a window.
+
+    A pythonw.exe watcher has no console, so Windows gives every console child
+    its own visible window unless CREATE_NO_WINDOW is set. Other systems: 0."""
+    return getattr(subprocess, "CREATE_NO_WINDOW", 0x08000000) if os.name == "nt" else 0
+
+
 def run_hermes(args, stdin_text=None):
     proc = subprocess.run(
         [hermes_bin()] + args, input=stdin_text, capture_output=True,
-        text=True, encoding="utf-8", timeout=120, shell=False)
+        text=True, encoding="utf-8", timeout=120, shell=False,
+        creationflags=no_window())
     if proc.returncode != 0:
         raise BridgeError(f"hermes {args[0]} {args[1]} failed "
                           f"(exit {proc.returncode}): {proc.stderr.strip()[-300:]}")

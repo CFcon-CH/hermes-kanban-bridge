@@ -52,10 +52,19 @@ def first_existing(candidates, name):
     raise BridgeError(f"{name} executable not found")
 
 
+def no_window():
+    """Creation flags that keep a console child (ssh, hermes) from opening a window.
+
+    A pythonw.exe watcher has no console, so Windows gives every console child
+    its own visible window unless CREATE_NO_WINDOW is set. Other systems: 0."""
+    return getattr(subprocess, "CREATE_NO_WINDOW", 0x08000000) if os.name == "nt" else 0
+
+
 def show(card):
     proc = subprocess.run(
         [first_existing(HERMES_CANDIDATES, "hermes"), "kanban", "show", card, "--json"],
-        capture_output=True, text=True, encoding="utf-8", timeout=60, shell=False)
+        capture_output=True, text=True, encoding="utf-8", timeout=60, shell=False,
+        creationflags=no_window())
     if proc.returncode != 0:
         raise BridgeError(f"kanban show {card} failed: {proc.stderr.strip()[-300:]}")
     return json.loads(proc.stdout)
@@ -116,7 +125,8 @@ def call_peer(request):
     if cfg.get("mode") == "outbox":
         return queue_outbox(cfg["peer"], request)
     proc = subprocess.run(ssh_command(cfg), input=json.dumps(request), capture_output=True,
-                          text=True, encoding="utf-8", timeout=180, shell=False)
+                          text=True, encoding="utf-8", timeout=180, shell=False,
+                          creationflags=no_window())
     try:
         answer = json.loads(proc.stdout.strip().splitlines()[-1])
     except (ValueError, IndexError):

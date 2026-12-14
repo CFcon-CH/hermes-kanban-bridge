@@ -53,6 +53,14 @@ class LookupTest(SendTestCase):
         argv, kwargs = rec.calls[0]
         self.assertEqual(argv, ["hermes", "kanban", "show", CARD, "--json"])
         self.assertIs(kwargs["shell"], False)
+        self.assertEqual(kwargs["creationflags"], s.no_window())
+
+    def test_no_window_hides_console_children_on_windows_only(self):
+        s = self.send
+        with mock.patch.object(s.os, "name", "nt"):
+            self.assertEqual(s.no_window(), 0x08000000)
+        with mock.patch.object(s.os, "name", "posix"):
+            self.assertEqual(s.no_window(), 0)
 
 
 class TransportTest(SendTestCase):
@@ -136,6 +144,7 @@ class TransportTest(SendTestCase):
         self.assertEqual(kwargs["input"], '{"op": "poll"}')
         self.assertIs(kwargs["shell"], False)
         self.assertEqual(kwargs["timeout"], 180)
+        self.assertEqual(kwargs["creationflags"], self.send.no_window())
 
     def test_call_peer_push_errors(self):
         s = self.send
