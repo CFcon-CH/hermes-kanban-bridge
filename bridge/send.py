@@ -27,6 +27,9 @@ CARD_RE = re.compile(r"^t_[0-9a-f]{6,16}$")
 BRIDGE_DIR = os.environ.get("HERMES_BRIDGE_DIR") or os.path.join(
     os.path.expanduser("~"), ".hermes", "bridge")
 MAX_TEXT = 20000
+PEER_RE = re.compile(r"[a-z][a-z0-9-]{0,31}")
+TARGET_RE = re.compile(r"(?P<user>[A-Za-z0-9_][A-Za-z0-9._-]{0,63})"
+                       r"@(?P<host>[A-Za-z0-9][A-Za-z0-9.-]{0,252}|\[[0-9A-Fa-f:.]{2,45}\])")
 HERMES_CANDIDATES = [
     "/Applications/Hermes Agent.app/Contents/Resources/agent-payload/bin/hermes",
     os.path.join(os.path.expanduser("~"), "AppData", "Local", "Microsoft",
@@ -71,23 +74,45 @@ def queue_outbox(peer, request):
 
 
 def load_config():
+    """Read peer.json; the peer name must be a plain profile name."""
     with open(os.path.join(BRIDGE_DIR, "peer.json"), encoding="utf-8") as fh:
-        return json.load(fh)
+        cfg = json.load(fh)
+    if not isinstance(cfg, dict) or not isinstance(cfg.get("peer"), str) \
+            or not PEER_RE.fullmatch(cfg["peer"]):
+        raise BridgeError("invalid peer in peer.json")
+    return cfg
+
+
+def config_path(cfg, field):
+    """An absolute file path from peer.json; never an option or a second line."""
+    value = cfg.get(field)
+    if not isinstance(value, str) or not os.path.isabs(value) \
+            or value.startswith("-") or any(ord(c) < 32 for c in value):
+        raise BridgeError(f"invalid {field} in peer.json")
+    return value
+
+
+def ssh_target(cfg):
+    """user@host from peer.json; neither part may look like an ssh option."""
+    value = cfg.get("ssh_target")
+    match = TARGET_RE.fullmatch(value) if isinstance(value, str) else None
+    if not match:
+        raise BridgeError("invalid ssh_target in peer.json")
+    return f"{match.group('user')}@{match.group('host')}"
 
 
 def ssh_command(cfg):
     """SSH to the peer with the bridge key only; the peer forces receive.py."""
     return [first_existing(SSH_CANDIDATES, "ssh"),
-            "-i", cfg["key"], "-o", "IdentitiesOnly=yes", "-o", "BatchMode=yes",
-            "-o", "StrictHostKeyChecking=yes",
-            "-o", f"UserKnownHostsFile={cfg['known_hosts']}",
+            "-i", config_path(cfg, "key"), "-o", "IdentitiesOnly=yes",
+            "-o", "BatchMode=yes", "-o", "StrictHostKeyChecking=yes",
+            "-o", f"UserKnownHostsFile={config_path(cfg, 'known_hosts')}",
             "-o", "ConnectTimeout=15", "-o", "ServerAliveInterval=15",
-            "-o", "ServerAliveCountMax=3", "-T", cfg["ssh_target"]]
+            "-o", "ServerAliveCountMax=3", "-T", "--", ssh_target(cfg)]
 
 
 def call_peer(request):
-    with open(os.path.join(BRIDGE_DIR, "peer.json"), encoding="utf-8") as fh:
-        cfg = json.load(fh)
+    cfg = load_config()
     if cfg.get("mode") == "outbox":
         return queue_outbox(cfg["peer"], request)
     proc = subprocess.run(ssh_command(cfg), input=json.dumps(request), capture_output=True,

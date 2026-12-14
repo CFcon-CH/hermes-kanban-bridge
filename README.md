@@ -65,6 +65,10 @@ card.
   not start with `-`; bodies and results are at most 20000 characters.
 - **No shell.** Every `hermes` and `ssh` call is an argument list with `shell=False`. The
   card title is passed after `--`, so it can never be read as an option.
+- **Checked local config.** `peer.json` is validated before any `ssh` call: the peer name
+  as above, `ssh_target` as `user@host` with no part starting with `-`, and `key` and
+  `known_hosts` as absolute paths without a leading `-` or control characters. The target
+  is passed after `--`.
 - **Narrow operations.** A report may complete only a blocked or scheduled card assigned to
   the bridge profile of the reporting peer.
 - **Card text is data.** The bridge profile runs exactly one fixed command per card and never
