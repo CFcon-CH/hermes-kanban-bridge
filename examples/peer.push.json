@@ -1,0 +1,6 @@
+{
+  "peer": "peer-b",
+  "ssh_target": "bridge@192.0.2.10",
+  "key": "/home/bridge/.hermes/bridge/keys/peer-b_ed25519",
+  "known_hosts": "/home/bridge/.hermes/bridge/keys/known_hosts"
+}

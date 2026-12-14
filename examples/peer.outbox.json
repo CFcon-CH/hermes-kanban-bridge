@@ -1,0 +1,4 @@
+{
+  "peer": "peer-a",
+  "mode": "outbox"
+}

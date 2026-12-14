@@ -1,0 +1,4 @@
+# One line on the receiving host, in the authorized_keys of the account that runs Hermes.
+# from= is the address the peer connects from; the forced command ignores anything the
+# client asks to run, and restrict turns off forwarding, PTY and user rc files.
+restrict,from="192.0.2.20",command="python3 /home/bridge/.hermes/bridge/receive.py --peer peer-a" ssh-ed25519 <KEY> hermes-bridge-peer-a
